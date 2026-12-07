@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <!-- 严格适配 iPhone / Android 各种尺寸手机屏幕，支持刘海屏安全区 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <title>Lithium-ion battery - Test Parameter Record</title>
+    <link href="/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; }
+        body {
+            /* 淡绿色背景图 + 45° 公司名称水印（透明度 25%） */
+            background-color: #e9f6ea;
+            background-image: url('assets/scan-bg.webp');
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-size: cover;
+            background-attachment: scroll;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+            padding: calc(14px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom)) 12px;
+            color: #14261a;
+            -webkit-font-smoothing: antialiased;
+        }
+        .sheet {
+            max-width: 720px;
+            margin: 0 auto;
+            /* 内容区不再铺底色，直接透出页面背景（淡绿色 + 45° 水印） */
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            padding: 0 2px;
+        }
+        /* ---------- 单据抬头 ---------- */
+        .doc-brand {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid rgba(46, 125, 50, 0.55);
+            margin-bottom: 10px;
+        }
+        /* 抬头 logo（落款式） */
+        .doc-brand .brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+        .doc-brand .doc-logo {
+            height: 34px;
+            width: auto;
+            flex: 0 0 auto;
+            display: block;
+        }
+        @media (max-width: 360px) {
+            .doc-brand .doc-logo { height: 28px; }
+            .doc-brand .name { font-size: 0.84rem; }
+        }
+        .doc-brand .name {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #1b5e20;
+            letter-spacing: 0.3px;
+        }
+        .doc-brand .badge-official {
+            font-size: 0.68rem;
+            background: rgba(46, 125, 50, 0.12);
+            color: #1b5e20;
+            border: 1px solid rgba(46, 125, 50, 0.35);
+            border-radius: 4px;
+            padding: 2px 6px;
+            white-space: nowrap;
+        }
+        /* ---------- 参数表（与上传图片格式一致：分节 + 自动序号） ---------- */
+        table.spec {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 0.84rem;
+            background: transparent;
+        }
+        table.spec td, table.spec th {
+            border: 1px solid rgba(60, 90, 65, 0.45);
+            padding: 7px 8px;
+            vertical-align: top;
+            text-align: left;
+            font-weight: 400;
+            word-break: break-word;
+            line-height: 1.45;
+        }
+        /* 单据标题行（无序号） */
+        tr.doc-head td {
+            background: transparent;
+            font-weight: 700;
+            font-size: 0.86rem;
+            color: #14361a;
+        }
+        tr.doc-head .model {
+            font-weight: 500;
+            color: #2c4a31;
+            font-size: 0.78rem;
+            margin-top: 2px;
+        }
+        /* 小节标题行：1. 制造和参数信息 */
+        tr.sec-row td {
+            background: transparent;
+            font-weight: 700;
+            font-size: 0.88rem;
+            color: #10300f;
+        }
+        .sec-no {
+            display: inline-block;
+            min-width: 1.6em;
+            margin-right: 0.35em;
+            font-weight: 700;
+        }
+        th.spec-label {
+            width: 42%;
+            font-weight: 500;
+            color: #1d2b20;
+            background: transparent;
+        }
+        th.spec-label .item-no {
+            display: inline-block;
+            min-width: 2.4em;
+            margin-right: 0.2em;
+            font-weight: 700;
+            color: #1b5e20;
+        }
+        td.spec-value {
+            color: #16241a;
+            font-weight: 600;
+        }
+        td.spec-value .val-text {
+            white-space: pre-wrap;
+        }
+        .spec-img {
+            max-width: 100%;
+            max-height: 300px;
+            object-fit: contain;
+            border-radius: 4px;
+            border: 1px solid rgba(60, 90, 65, 0.35);
+            background: #fff;
+            cursor: zoom-in;
+            display: block;
+        }
+        .img-tip {
+            font-size: 0.7rem;
+            color: #55705b;
+            margin-top: 4px;
+            font-weight: 400;
+        }
+        /* ---------- 附件类型 ---------- */
+        .file-cell { display: flex; flex-direction: column; gap: 5px; }
+        .file-desc {
+            font-size: 0.8rem;
+            color: #2f4a35;
+            line-height: 1.45;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .file-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border: 1px solid rgba(46, 125, 50, 0.35);
+            border-radius: 6px;
+            background: rgba(46, 125, 50, 0.06);
+            text-decoration: none;
+            color: #1b5e20;
+            max-width: 100%;
+        }
+        .file-link:active { background: rgba(46, 125, 50, 0.14); }
+        .file-thumb {
+            flex: 0 0 auto;
+            width: 34px;
+            height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 5px;
+            background: #ffffff;
+            border: 1px solid rgba(46, 125, 50, 0.25);
+            font-size: 1.05rem;
+            color: #2e7d32;
+        }
+        .file-name {
+            font-size: 0.82rem;
+            font-weight: 600;
+            word-break: break-all;
+            line-height: 1.3;
+        }
+        /* ---------- 成分明细表 ---------- */
+        table.composition {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 0.74rem;
+            margin-top: 6px;
+        }
+        table.composition th, table.composition td {
+            border: 1px solid rgba(60, 90, 65, 0.45);
+            padding: 5px 7px;
+            vertical-align: top;
+            text-align: left;
+            overflow-wrap: break-word;
+            word-break: normal;
+            line-height: 1.4;
+        }
+        table.composition th {
+            font-weight: 700;
+            color: #1d2b20;
+            background: rgba(46, 125, 50, 0.08);
+        }
+        table.composition td { font-weight: 500; color: #16241a; }
+        /* ---------- 底部 ---------- */
+        .doc-foot {
+            margin-top: 12px;
+            font-size: 0.7rem;
+            color: #3f5a45;
+            text-align: center;
+            line-height: 1.6;
+        }
+        .doc-foot a { color: #1b5e20; }
+        .empty-box {
+            text-align: center;
+            color: #55705b;
+            font-size: 0.82rem;
+            padding: 26px 0;
+        }
+        /* 全屏图片查看遮罩 */
+        #imgLightbox {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        #imgLightbox img {
+            max-width: 100%;
+            max-height: 90vh;
+            border-radius: 8px;
+        }
+        /* ---------- 语言下拉框 ---------- */
+        .lang-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            flex: 0 0 auto;
+        }
+        .lang-wrap .lang-globe {
+            font-size: 0.78rem;
+            color: #1b5e20;
+            opacity: 0.75;
+        }
+        .lang-select {
+            appearance: none;
+            -webkit-appearance: none;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #1b5e20;
+            background-color: rgba(46, 125, 50, 0.08);
+            border: 1px solid rgba(46, 125, 50, 0.35);
+            border-radius: 4px;
+            padding: 2px 18px 2px 6px;
+            line-height: 1.3;
+            max-width: 96px;
+            background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath fill='%231b5e20' d='M0 0l4 5 4-5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 5px center;
+            cursor: pointer;
+        }
+        .lang-select:focus { outline: none; box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.18); }
+        @media (max-width: 360px) { .lang-select { max-width: 78px; font-size: 0.68rem; } }
+    </style>
+</head>
+<body>
+
+<div class="sheet">
+
+    <!-- 错误提示状态 -->
+
+
+    <!-- 参数明细 -->
+    <div>
+
+        <!-- 单据抬头：左侧公司 logo + 公司英文名称（落款式），右侧语言下拉框 -->
+        <div class="doc-brand">
+            <div class="brand-wrap">
+                <img src="assets/logo.png" alt="Shenzhen Huajie Testing Technology Co., Ltd." class="doc-logo">
+                <span class="name">Shenzhen Huajie Testing Technology Co., Ltd.</span>
+            </div>
+            <div class="lang-wrap">
+                <i class="bi bi-globe2 lang-globe"></i>
+                <select id="langSelect" class="lang-select" onchange="switchLang(this.value)" aria-label="Language" title="Language">
+                    <option value="en"
+                            selected="selected">English</option>
+                    <option value="zh-CN">中文</option>
+                    <option value="zh-TW">繁體中文</option>
+                    <option value="da">Dansk</option>
+                    <option value="de">Deutsch</option>
+                    <option value="fr">Français</option>
+                    <option value="es">Español</option>
+                    <option value="it">Italiano</option>
+                    <option value="nl">Nederlands</option>
+                    <option value="pl">Polski</option>
+                    <option value="cs">Čeština</option>
+                    <option value="sl">Slovenščina</option>
+                    <option value="hu">Magyar</option>
+                    <option value="ro">Română</option>
+                    <option value="bg">Български</option>
+                    <option value="lv">Latviešu</option>
+                    <option value="lt">Lietuvių</option>
+                    <option value="et">Eesti</option>
+                    <option value="ga">Gaeilge</option>
+                    <option value="mt">Malti</option>
+                </select>
+            </div>
+        </div>
+
+        <table class="spec">
+            <tbody>
+            <!-- 标题行（不参与序号计算） -->
+            <tr class="doc-head">
+                <td colspan="2">
+                    <div>Lithium-ion battery</div>
+                    <div class="model">
+                        <span>Model</span>: <span>HW 1S2P-602060</span>
+                        <span>
+                            &nbsp;|&nbsp;<span>Client</span>: <span>HW</span>
+                        </span>
+                    </div>
+                </td>
+            </tr>
+
+            <!-- 分类小节 + 参数行：序号 1. / 1.1 / 1.2 由后端按内容自动增长 -->
+
+                <tr class="sec-row">
+                    <td colspan="2">
+                        <span class="sec-no">1.</span><span>Label general information</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.1</span><span>Manufacturer name</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">Huizhou huiwang Electronics Technology Co., Ltd.</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.2</span><span>Manufacturer trade name</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">/</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.3</span><span>Postal address</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">Building A, 2nd Fl, No.2 Songlin Rd, Huihuan, Zhongkai, Huizhou, Guangdong</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.4</span><span>Web address</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">www.hwdztech.com</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.5</span><span>Manufacturer email</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">Shuaijunsheng/13428991281/shuaijunsheng@163.com</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.6</span><span>Product name</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">Lithium-ion battery</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.7</span><span>Battery category</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">Digital Battery</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.8</span><span>Model</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">HW 1S2P-602060</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.9</span><span>Product number</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">20261218</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.10</span><span>Place of manufacture</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">惠州仲恺高新区惠环街道松林路2号(厂房A)二楼</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.11</span><span>Date of manufacture</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">2026-12-18</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.12</span><span>Weight</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">Approx. 28.246 g</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.13</span><span>Rated capacity</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">1600mAh</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.14</span><span>Rated voltage</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">3.7V</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.15</span><span>Rated Wh</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">5.92Wh</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.16</span><span>Electrochemical composition</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">Lithium Cobalt Oxide, Polyvinylidene Fluoride, Styrene‑Butadiene Rubber, Nickel, Aluminium, Graphite, Carboxymethylcellulose, Copper, Lithium Hexafluorophosphate, Polyethylene, Nylon</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.17</span><span>Hazardous substances (other than mercury, cadmium or lead)</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">/</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.18</span><span>Critical raw materials (conc. above 0.1%)</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">/</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">1.19</span><span>Usable extinguishing agent</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">Insulated water-based fire extinguisher</span>
+                    </td>
+                </tr>
+
+                <tr class="sec-row">
+                    <td colspan="2">
+                        <span class="sec-no">2.</span><span>Label identification</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">2.1</span><span>Separate collection symbol</span>
+                    </th>
+                    <td class="spec-value">
+                        <div>
+                            <img src="assets/symbol-separate-collection.png" alt="Separate collection symbol" class="spec-img" onclick="openLightbox(this.src)">
+                            <div class="img-tip"><i class="bi bi-zoom-in me-1"></i><span>Tap the image to view full size</span></div>
+                        </div>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">2.2</span><span>Certifications</span>
+                    </th>
+                    <td class="spec-value">
+                        <div>
+                            <img src="assets/cert-ce.png" alt="Certifications" class="spec-img" onclick="openLightbox(this.src)">
+                            <div class="img-tip"><i class="bi bi-zoom-in me-1"></i><span>Tap the image to view full size</span></div>
+                        </div>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">2.3</span><span>Battery label</span>
+                    </th>
+                    <td class="spec-value">
+                        <div>
+                            <img src="assets/battery-label.png" alt="Battery label" class="spec-img" onclick="openLightbox(this.src)">
+                            <div class="img-tip"><i class="bi bi-zoom-in me-1"></i><span>Tap the image to view full size</span></div>
+                        </div>
+                    </td>
+                </tr>
+
+                <tr class="sec-row">
+                    <td colspan="2">
+                        <span class="sec-no">3.</span><span>Instructions and safety information</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">3.1</span><span>Safety symbols</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">-Do not short circuit
+-Do not dispose in fire or expose to high temperature the fire
+-Risk of Fire and Burns. Do Not Open, Crush, or Incinerate.
+Follow Manufacturer's Instructions.</span>
+                    </td>
+                </tr>
+
+                <tr class="sec-row">
+                    <td colspan="2">
+                        <span class="sec-no">4.</span><span>Attachment</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">4.1</span><span>EU Declaration of Conformity</span>
+                    </th>
+                    <td class="spec-value">
+                        <div class="file-cell">
+                            <div class="file-desc">Report No.: U11211260121112E</div>
+                            <div>
+                                <img src="assets/battery-label.png" alt="EU Declaration of Conformity" class="spec-img" onclick="openLightbox(this.src)">
+                                <div class="img-tip"><i class="bi bi-zoom-in me-1"></i><span>Tap the image to view full size</span></div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">4.2</span><span>Prevention and management of waste batteries</span>
+                    </th>
+                    <td class="spec-value">
+                        <span class="val-text">1、Waste Treatment: Recycle or dispose of in accordance with government, state &amp; local regulations.
+2、Attention for Waste Treatment: Deserted batteries couldn't be treated as ordinary trash.
+Couldn't be thrown into fire or placed in high temperature. Couldn't be dissected, pierced, crushed or treatedsimilarly. Best way is recycling.</span>
+                    </td>
+                </tr>
+                <tr class="param-row">
+                    <th class="spec-label" scope="row">
+                        <span class="item-no">4.3</span><span>Safety Data Sheet (SDS)</span>
+                    </th>
+                    <td class="spec-value">
+                        <table class="composition">
+                            <thead>
+                            <tr>
+                                <th style="width:42%">Hazardous Ingredients (Chemical Name)</th>
+                                <th style="width:30%">Concentration or concentration ranges (%)</th>
+                                <th style="width:28%">CAS Number</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr><td>Lithium Cobalt Oxide</td><td>49.5</td><td>12190-79-3</td></tr>
+                            <tr><td>PVDF</td><td>0.33</td><td>24937-79-9</td></tr>
+                            <tr><td>Aluminium</td><td>7.6</td><td>7429-90-5</td></tr>
+                            <tr><td>Graphite</td><td>16.3</td><td>7782-42-5</td></tr>
+                            <tr><td>SBR</td><td>0.05</td><td>9003-55-8</td></tr>
+                            <tr><td>Carboxymethylcellulose</td><td>0.28</td><td>9000-11-7</td></tr>
+                            <tr><td>Copper</td><td>6.96</td><td>7440-50-8</td></tr>
+                            <tr><td>Nickel</td><td>0.06</td><td>7440-02-0</td></tr>
+                            <tr><td>Lithium Hexaflourophosphate</td><td>10.96</td><td>213240-3</td></tr>
+                            <tr><td>Polyethylene</td><td>4.03</td><td>9002-88-4</td></tr>
+                            <tr><td>Nylon</td><td>3.93</td><td>24937-16-4</td></tr>
+                            </tbody>
+                        </table>
+                    </td>
+                </tr>
+
+
+            <!-- 无任何参数时的兜底 -->
+
+            </tbody>
+        </table>
+
+        <div class="doc-foot">
+            <div>
+                <span>Test Summary</span>: <span>Digital Battery 1600mAh. Manufacturer, technical specs, labeling, safety instructions &amp; attachments provided per Regulation (EU) 2023/1542.</span>
+            </div>
+            <div class="mt-1"><span>Data provided by</span> <span>Shenzhen Huajie Testing Technology Co., Ltd.</span></div>
+            <div><a href="/" class="text-decoration-none">Visit our official website</a></div>
+            <div class="mt-1"><a href="http://beian.miit.gov.cn" target="_blank" rel="noopener" class="text-decoration-none" style="color:inherit;">粤ICP备2026191949号-1</a></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 切换语言：保留序列号等查询参数，只改 lang
+    function switchLang(code) {
+        try {
+            var p = new URLSearchParams(window.location.search);
+            p.set('lang', code);
+            window.location.href = window.location.pathname + '?' + p.toString();
+        } catch (e) {
+            window.location.href = window.location.pathname + '?lang=' + encodeURIComponent(code);
+        }
+    }
+</script><!-- 图片全屏预览灯箱 -->
+<div id="imgLightbox" onclick="this.style.display='none'">
+    <img id="lightboxImg" src="" alt="Preview">
+</div>
+
+<script>
+    function openLightbox(src) {
+        document.getElementById('lightboxImg').src = src;
+        document.getElementById('imgLightbox').style.display = 'flex';
+    }
+</script>
+</body>
+</html>
